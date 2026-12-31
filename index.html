@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CestaPro v2.0</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --blue: #0b63f6;
+      --blue-dark: #0747b8;
+      --blue-soft: #eaf2ff;
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --bad: #dc2626;
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, var(--blue-dark), var(--blue));
+      color: #fff;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 4px 16px rgba(11, 99, 246, 0.22);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.2rem; }
+    .streak {
+      background: rgba(255,255,255,0.18);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .container { max-width: 720px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+    .view { display: none; gap: 14px; }
+    .view.active { display: grid; }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+      border: 1px solid rgba(11, 99, 246, 0.12);
+    }
+
+    .chef-banner {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      background: var(--blue);
+      color: #fff;
+      border: none;
+    }
+    .chef-avatar {
+      width: 56px; height: 56px; border-radius: 50%;
+      background: #fff; color: var(--blue);
+      display: grid; place-items: center; font-size: 1.7rem; flex-shrink: 0;
+    }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .kpi { text-align: center; padding: 18px 12px; }
+    .kpi strong { display: block; font-size: 1.9rem; color: var(--blue); }
+    .kpi span { color: var(--muted); font-size: 0.9rem; }
+
+    .actions-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .action-btn {
+      background: #fff;
+      border: 2px solid var(--blue);
+      color: var(--text);
+      border-radius: 16px;
+      padding: 16px 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      gap: 6px;
+      place-items: center;
+    }
+    .action-btn:active { transform: scale(0.98); }
+
+    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .btn {
+      background: var(--blue); color: #fff; border: none; border-radius: 12px;
+      padding: 10px 14px; font-weight: 700; cursor: pointer;
+    }
+    .btn.secondary { background: var(--blue-soft); color: var(--blue-dark); }
+
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid #cbd5e1; font-size: 0.95rem; margin-top: 6px;
+    }
+    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+
+    canvas.shot-canvas {
+      width: 100%; max-height: 360px; border-radius: 14px;
+      background: #0f172a; touch-action: none; display: block;
+    }
+    .angle-pill {
+      display: inline-block; padding: 6px 12px; border-radius: 999px;
+      font-weight: 800; background: var(--blue-soft); color: var(--blue-dark);
+    }
+
+    .chat-box { display: grid; gap: 10px; max-height: 320px; overflow: auto; }
+    .msg { padding: 10px 14px; border-radius: 14px; max-width: 85%; }
+    .msg.user { background: var(--blue); color: #fff; justify-self: end; }
+    .msg.bot { background: var(--blue-soft); color: var(--text); justify-self: start; }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: #fff; border-top: 1px solid #e2e8f0;
+      display: grid; grid-template-columns: repeat(6, 1fr); z-index: 30;
+    }
+    .nav-btn {
+      border: none; background: transparent; padding: 10px 4px;
+      font-size: 0.72rem; color: var(--muted); cursor: pointer;
+      display: grid; gap: 2px; place-items: center; font-weight: 700;
+    }
+    .nav-btn.active { color: var(--blue); background: var(--blue-soft); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🏀 CestaPro</div>
+    <div class="streak" id="streakBadge">🔥 0</div>
+  </header>
+
+  <main class="container">
+    <!-- INÍCIO -->
+    <section class="view active" id="view-home">
+      <div class="card chef-banner">
+        <div class="chef-avatar">👨‍🍳</div>
+        <div>
+          <strong>The Chef</strong>
+          <div id="chefSummary">Carregando seu resumo...</div>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="card kpi"><strong id="kpiStreak">0</strong><span>dias seguidos</span></div>
+        <div class="card kpi"><strong id="kpiWeek">0</strong><span>treinos na semana</span></div>
+        <div class="card kpi"><strong id="kpiAcc">0%</strong><span>aproveitamento 7 dias</span></div>
+        <div class="card kpi"><strong id="kpiRank">Novato</strong><span>nível atual</span></div>
+      </div>
+
+      <div class="actions-grid">
+        <button class="action-btn" onclick="openTab('workouts')">🎯<span>Registrar treino</span></button>
+        <button class="action-btn" onclick="openTab('video')">🎥<span>Analisar vídeo</span></button>
+        <button class="action-btn" onclick="openTab('stats')">📈<span>Ver evolução</span></button>
+        <button class="action-btn" onclick="openTab('chef')">💬<span>Falar com The Chef</span></button>
+      </div>
+
+      <div class="card row-between">
+        <div>
+          <strong>Desafio do dia</strong>
+          <div>Acerte 5 lances livres seguidos.</div>
+        </div>
+        <button class="btn secondary" id="challengeBtn" onclick="toggleChallenge()">Concluir</button>
+      </div>
+
+      <div class="card row-between">
+        <div>
+          <strong>Próximo treino</strong>
+          <div id="nextWorkoutText">Nenhum treino marcado ainda.</div>
+        </div>
+        <button class="btn" onclick="scheduleWorkout()">+ Agendar</button>
+      </div>
+    </section>
+
+    <!-- TREINOS -->
+    <section class="view" id="view-workouts">
+      <div class="card">
+        <strong>Registrar treino</strong>
+        <div class="form-grid">
+          <label>Fundamento
+            <select id="drillType">
+              <option>Lance Livre</option>
+              <option>Bola de 3</option>
+              
