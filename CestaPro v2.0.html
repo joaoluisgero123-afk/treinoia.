@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CestaPro v2.0 — Treino & Análise de Arremesso IA</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js for interactive Evolution graphs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Base typography & smooth mobile experience */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #E8F0FE;
+      color: #0F172A;
+      overflow-x: hidden;
+    }
+    /* Custom scrollbar for desktop preview */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 999px;
+    }
+    /* Soft card shadows matching CestaPro reference */
+    .cesta-card {
+      background: #FFFFFF;
+      border-radius: 20px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+    .cesta-action {
+      background: #FFFFFF;
+      border: 2px solid #1D68F5;
+      border-radius: 18px;
+      box-shadow: 0 4px 14px rgba(29, 104, 245, 0.08);
+      transition: transform 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .cesta-action:active {
+      transform: scale(0.97);
+      background-color: #EFF6FF;
+    }
+    .cesta-header-grad {
+      background: linear-gradient(135deg, #0077FF 0%, #00A2FF 100%);
+    }
+    .cesta-chef-grad {
+      background: linear-gradient(135deg, #1060F5 0%, #1E74FF 100%);
+    }
+    /* Tab transition */
+    .tab-panel {
+      display: none;
+      animation: fadeSlide 0.2s ease-out;
+    }
+    .tab-panel.active {
+      display: block;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Canvas touch behavior so dragging elbow markers never scrolls the page */
+    #shotCanvas {
+      touch-action: none;
+      cursor: crosshair;
+      display: block;
+      width: 100%;
+      border-radius: 16px;
+    }
+    /* Safe bottom padding for fixed nav */
+    .pb-nav {
+      padding-bottom: 88px;
+    }
+    /* Modal backdrop */
+    .modal-backdrop {
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center">
+
+  <!-- Mobile-First App Shell (max-w-md centered on desktop, full width on mobile) -->
+  <div id="appShell" class="w-full max-w-[480px] min-h-screen bg-[#F2F6FC] relative shadow-2xl flex flex-col">
+
+    <!-- ==================== TOP HEADER ==================== -->
+    <header class="cesta-header-grad text-white px-4 py-3.5 sticky top-0 z-30 shadow-md flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <!-- Crisp SVG Basketball Logo -->
+        <div class="w-8 h-8 rounded-full bg-orange-500 shadow-inner flex items-center justify-center border border-orange-300">
+          <svg class="w-6 h-6 text-[#3B1800]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9.5" stroke="#3B1800" fill="#F97316"/>
+            <path d="M2.5 12h19M12 2.5v19M5.5 5.5c3.5 3.5 3.5 9.5 0 13M18.5 5.5c-3.5 3.5-3.5 9.5 0 13" stroke="#7C2D12" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <span class="text-xl font-extrabold tracking-tight block">CestaPro</span>
+        </div>
+      </div>
+
+      <!-- Streak Counter -->
+      <div class="flex items-center gap-1.5 bg-white/15 px-3 py-1 rounded-full backdrop-blur-sm border border-white/20">
+        <svg class="w-4 h-4 text-orange-300" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2C12 2 7 7.2 7 12.5C7 15.5 9.2 18 12 18C14.8 18 17 15.5 17 12.5C17 10.6 16 8.8 14.8 7.5C14.5 9.2 13.6 10.2 12.7 10.6C13.6 8.2 13.2 4.8 12 2Z"/>
+          <path d="M12 21C8.1 21 5 17.9 5 14C5 11.2 6.8 8.3 8.5 6.5C8.1 8.1 8.5 9.5 9.3 10.3C9.6 7.5 11.2 4.8 12 3.5C12.8 5.2 13.8 7.5 13.8 9.2C14.7 8.4 15.2 7.2 15.4 6C17.4 8.2 19 11 19 14C19 17.9 15.9 21 12 21Z" fill="#FB923C" fill-opacity="0.6"/>
+        </svg>
+        <span id="headerStreak" class="text-base font-extrabold">1</span>
+      </div>
+    </header>
+
+    <!-- ==================== MAIN CONTENT AREA ==================== -->
+    <main class="flex-1 px-4 pt-4 pb-nav">
+
+      <!-- ========================================================= -->
+      <!-- TAB 1: INÍCIO (Dashboard faithful to reference)           -->
+      <!-- ========================================================= -->
+      <section id="tab-inicio" class="tab-panel active space-y-4">
+
+        <!-- The Chef Greeting Banner -->
+        <div class="flex items-start gap-3">
+          <!-- Circular Avatar for The Chef -->
+          <div class="w-16 h-16 shrink-0 rounded-full bg-white border-[3px] border-[#1D68F5] shadow-md flex items-center justify-center overflow-hidden p-1">
+            <!-- Crisp SVG Coach / Chef Mascot -->
+            <svg viewBox="0 0 64 64" class="w-full h-full">
+              <!-- Chef hat -->
+              <path d="M18 28c-4 0-7-3-7-7s3-7 7-7c1-4 5-7 9-7 3 0 5 1 7 3 2-2 4-3 7-3 4 0 8 3 9 7 4 0 7 3 7 7s-3 7-7 7H18z" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+              <rect x="20" y="25" width="24" height="6" rx="2" fill="#E2E8F0"/>
+              <!-- Face -->
+              <circle cx="32" cy="39" r="11" fill="#FDE68A" stroke="#F59E0B" stroke-width="1.5"/>
+              <!-- Eyes & Smile -->
+              <circle cx="28" cy="37.5" r="1.6" fill="#0F172A"/>
+              <circle cx="36" cy="37.5" r="1.6" fill="#0F172A"/>
+              <path d="M27.5 42.5c1.3 2 3 2.5 4.5 2.5s3.2-.5 4.5-2.5" fill="none" stroke="#92400E" stroke-width="2" stroke-linecap="round"/>
+              <!-- Whistle / Jersey collar -->
+              <path d="M20 58c1-6 6-9 12-9s11 3 12 9" fill="#1D68F5"/>
+              <circle cx="32" cy="52" r="2.2" fill="#FACC15"/>
+            </svg>
+          </div>
+          <!-- Royal Blue Speech Card -->
+          <div class="cesta-chef-grad text-white rounded-2xl rounded-tl-md p-4 shadow-md flex-1 relative">
+            <div class="font-extrabold text-[15px] tracking-tight mb-0.5 flex items-center gap-1.5">
+              <span>The Chef</span>
+              <span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
+            </div>
+            <p id="chefGreetingText" class="text-[13.5px] leading-snug text-blue-50 font-medium">
+              Você fez 1 treino(s) nos últimos 7 dias. Continue assim!
+            </p>
+          </div>
+        </div>
+
+        <!-- 2x2 KPI Grid -->
+        <div class="grid grid-cols-2 gap-3.5">
+          <div class="cesta-card p-4 text-center">
+            <div id="kpiStreak" class="text-3xl font-extrabold text-[#1D68F5] leading-none mb-1.5">1</div>
+            <div class="text-xs font-medium text-slate-600">dias seguidos</div>
+          </div>
+          <div class="cesta-card p-4 text-center">
+            <div id="kpiWeekly" class="text-3xl font-extrabold text-[#1D68F5] leading-none mb-1.5">1</div>
+            <div class="text-xs font-medium text-slate-600">treinos na semana</div>
+          </div>
+          <div class="cesta-card p-4 text-center">
+            <div id="kpiAccuracy" class="text-3xl font-extrabold text-[#1D68F5] leading-none mb-1.5">70%</div>
+            <div class="text-xs font-medium text-slate-600">aproveitamento 7 dias</div>
+          </div>
+          <div class="cesta-card p-4 text-center">
+            <div id="kpiLevelNum" class="text-3xl font-extrabold text-[#1D68F5] leading-none mb-1.5">1</div>
+            <div id="kpiLevelName" class="text-xs font-medium text-slate-600">Novato</div>
+          </div>
+        </div>
+
+        <!-- 2x2 Quick Action Buttons -->
+        <div class="grid grid-cols-2 gap-3.5">
+          <button onclick="openWorkoutModal()" class="cesta-action p-4 flex flex-col items-center justify-center gap-2 text-center">
+            <div class="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center text-red-500">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+              </svg>
+            </div>
+            <span class="text-[13.5px] font-bold text-[#0F172A]">Registrar treino</span>
+          </button>
+
+          <button onclick="switchTab('video')" class="cesta-action p-4 flex flex-col items-center justify-center gap-2 text-center">
+            <div class="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-700">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                <circle cx="12" cy="13" r="3"/>
+              </svg>
+            </div>
+            <span class="text-[13.5px] font-bold text-[#0F172A]">Analisar vídeo</span>
+          </button>
+
+          <button onclick="switchTab('evolucao')" class="cesta-action p-4 flex flex-col items-center justify-center gap-2 text-center">
+            <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-[#1D68F5]">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 3v18h18"/>
+                <path d="m7 14 4-4 4 4 5-6" stroke="#EF4444"/>
+              </svg>
+            </div>
+            <span class="text-[13.5px] font-bold text-[#0F172A]">Ver evolução</span>
+          </button>
+
+          <button onclick="switchTab('chef')" class="cesta-action p-4 flex flex-col items-center justify-center gap-2 text-center">
+            <div class="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                <path d="M8 10h.01M12 10h.01M16 10h.01" stroke-width="2.5"/>
+              </svg>
+            </div>
+            <span class="text-[13.5px] font-bold text-[#0F172A]">Falar com The Chef</span>
+          </button>
+        </div>
+
+        <!-- Desafio do dia Card -->
+        <div class="cesta-card p-4 flex items-center justify-between gap-3">
+          <div>
+            <h3 class="text-[16px] font-extrabold text-[#0B2351]">Desafio do dia</h3>
+            <p id="dailyChallengeText" class="text-[13.5px] text-slate-600 mt-0.5">Acerte 5 lances livres seguidos.</p>
+          </div>
+          <button id="challengeToggleBtn" onclick="toggleDailyChallenge()" class="shrink-0 w-10 h-10 rounded-xl border-2 border-[#1D68F5] flex items-center justify-center transition-colors bg-white text-[#1D68F5]" title="Marcar desafio como concluído">
+            <svg id="challengeCheckIcon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Próximo treino Card (Interactive Scheduling!) -->
+        <div class="cesta-card p-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex-1">
+              <h3 class="text-[16px] font-extrabold text-[#0B2351]">Próximo treino</h3>
+              <p id="nextWorkoutText" class="text-[13.5px] text-slate-600 mt-0.5">Nenhum treino marcado ainda.</p>
+            </div>
+            <button onclick="openScheduleModal()" class="shrink-0 px-3.5 py-2 rounded-xl bg-[#EFF6FF] hover:bg-blue-100 text-[#1D68F5] font-bold text-xs border border-blue-200 transition active:scale-95">
+              + Agendar
+            </button>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 2: TREINOS (Log & History)                            -->
+      <!-- ========================================================= -->
+      <section id="tab-treinos" class="tab-panel space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-extrabold text-[#0B2351]">Meus Treinos</h2>
+            <p class="text-xs text-slate-500">Registre seus arremessos e acompanhe o volume</p>
+          </div>
+          <button onclick="openWorkoutModal()" class="px-4 py-2 rounded-xl bg-[#1D68F5] text-white font-bold text-xs shadow-md active:scale-95">
+            + Novo
+          </button>
+        </div>
+
+        <!-- Filter pills -->
+        <div class="flex gap-2 overflow-x-auto pb-1">
+          <button onclick="filterWorkouts('Todos')" data-filter="Todos" class="wf-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#1D68F5] text-white whitespace-nowrap">Todos</button>
+          <button onclick="filterWorkouts('Arremesso 3pts')" data-filter="Arremesso 3pts" class="wf-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">3 Pontos</button>
+          <button onclick="filterWorkouts('Lance Livre')" data-filter="Lance Livre" class="wf-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">Lance Livre</button>
+          <button onclick="filterWorkouts('Média Distância')" data-filter="Média Distância" class="wf-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">Média Dist.</button>
+          <button onclick="filterWorkouts('Bandeja')" data-filter="Bandeja" class="wf-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">Bandeja</button>
+        </div>
+
+        <!-- Workout List -->
+        <div id="workoutList" class="space-y-3"></div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 3: EVOLUÇÃO (Real Interactive Chart.js Graphs)        -->
+      <!-- ========================================================= -->
+      <section id="tab-evolucao" class="tab-panel space-y-4">
+        <div>
+          <h2 class="text-xl font-extrabold text-[#0B2351]">Evolução & Gráficos</h2>
+          <p class="text-xs text-slate-500">Seus números reais atualizados automaticamente</p>
+        </div>
+
+        <!-- Line Chart: Aproveitamento (%) -->
+        <div class="cesta-card p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-extrabold text-[#0B2351]">% de Aproveitamento</h3>
+            <span id="avgAccuracyBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1D68F5]">Média: 0%</span>
+          </div>
+          <div class="relative w-full h-48">
+            <canvas id="accuracyChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Bar Chart: Volume (Tentados vs Convertidos) -->
+        <div class="cesta-card p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-extrabold text-[#0B2351]">Volume de Arremessos</h3>
+            <span id="totalShotsBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">0 convertidos</span>
+          </div>
+          <div class="relative w-full h-48">
+            <canvas id="volumeChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Category Breakdown -->
+        <div class="cesta-card p-4 space-y-3">
+          <h3 class="text-sm font-extrabold text-[#0B2351]">Aproveitamento por Fundamento</h3>
+          <div id="categoryBreakdown" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 4: THE CHEF (AI Coach Chat)                           -->
+      <!-- ========================================================= -->
+      <section id="tab-chef" class="tab-panel flex flex-col" style="min-height: calc(100vh - 165px);">
+        <div class="cesta-card p-3 mb-3 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full bg-blue-50 border-2 border-[#1D68F5] flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6 text-[#1D68F5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+            </svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="font-extrabold text-sm text-[#0B2351]">The Chef • Técnico IA</div>
+            <div class="text-[11px] text-emerald-600 font-semibold">Online • Lê seus treinos automaticamente</div>
+          </div>
+        </div>
+
+        <!-- Quick prompts -->
+        <div class="flex gap-2 overflow-x-auto pb-2 mb-1">
+          <button onclick="sendChefPrompt('Como melhorar meu cotovelo no arremesso?')" class="px-3 py-1.5 bg-white border border-blue-200 text-[#1D68F5] rounded-full text-[11.5px] font-semibold whitespace-nowrap">📐 Linhas do cotovelo</button>
+          <button onclick="sendChefPrompt('Monte um treino rápido de 20 minutos para hoje')" class="px-3 py-1.5 bg-white border border-blue-200 text-[#1D68F5] rounded-full text-[11.5px] font-semibold whitespace-nowrap">🏀 Treino 20 min</button>
+          <button onclick="sendChefPrompt('Avalie meus números da semana')" class="px-3 py-1.5 bg-white border border-blue-200 text-[#1D68F5] rounded-full text-[11.5px] font-semibold whitespace-nowrap">📊 Avaliar semana</button>
+        </div>
+
+        <!-- Chat Messages -->
+        <div id="chefMessages" class="flex-1 space-y-3 overflow-y-auto pr-1 pb-3"></div>
+
+        <!-- Chat Input -->
+        <form id="chefForm" onsubmit="handleChefSubmit(event)" class="flex gap-2 mt-2 pt-2 border-t border-slate-200/70">
+          <input id="chefInput" type="text" placeholder="Pergunte ao The Chef..." class="flex-1 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D68F5]" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#1D68F5] text-white font-bold text-sm shadow active:scale-95">
+            Enviar
+          </button>
+        </form>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 5: VÍDEO (AI Shot Analysis + Elbow Angle Lines!)      -->
+      <!-- ========================================================= -->
+      <section id="tab-video" class="tab-panel space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-extrabold text-[#0B2351]">Análise de Arremesso</h2>
+            <p class="text-xs text-slate-500">Arraste os pontos (Ombro, Cotovelo, Punho) para medir o ângulo</p>
+          </div>
+          <label class="shrink-0 px-3 py-2 rounded-xl bg-[#EFF6FF] border border-blue-200 text-[#1D68F5] font-bold text-xs cursor-pointer active:scale-95">
+            Enviar foto
+            <input id="shotFileInput" type="file" accept="image/*" class="hidden" onchange="handleShotImageUpload(event)" />
+          </label>
+        </div>
+
+        <!-- Interactive Canvas Overlay Container -->
+        <div class="cesta-card p-3 space-y-3">
+          <div class="relative w-full rounded-2xl overflow-hidden bg-slate-900 border border-slate-200">
+            <canvas id="shotCanvas"></canvas>
+            <!-- Real-time Angle Badge -->
+            <div id="angleHud" class="absolute top-2.5 left-2.5 bg-slate-900/80 backdrop-blur-sm text-white px-3 py-1.5 rounded-xl border border-white/15 flex items-center gap-2">
+              <span id="angleDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              <div>
+                <div class="text-[10px] uppercase tracking-wider text-slate-300 font-bold leading-none">Cotovelo</div>
+                <div id="angleValueText" class="text-lg font-extrabold leading-tight">92°</div>
+              </div>
+            </div>
+            <div id="angleStatusPill" class="absolute top-2.5 right-2.5 bg-emerald-500/90 text-white text-[11px] font-bold px-2.5 py-1 rounded-full shadow">
+              Ideal (90°)
+            </div>
+          </div>
+
+          <!-- Canvas Controls -->
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="toggleSkeletonOverlay()" id="toggleLinesBtn" class="py-2 px-2 rounded-xl bg-blue-50 text-[#1D68F5] font-bold text-[11.5px] border border-blue-200 active:scale-95">
+              Ocultar linhas
+            </button>
+            <button onclick="resetPosePreset('setpoint')" class="py-2 px-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-[11.5px] active:scale-95">
+              Set Point (90°)
+            </button>
+            <button onclick="resetPosePreset('release')" class="py-2 px-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-[11.5px] active:scale-95">
+              Solta (168°)
+            </button>
+          </div>
+
+          <!-- Phase selector + Analyze Button -->
+          <button id="analyzeShotBtn" onclick="analyzeShotWithAI()" class="w-full py-3 rounded-xl cesta-chef-grad text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2 active:scale-[0.98] transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/>
+            </svg>
+            <span>Avaliar Arremesso com IA (Gemini)</span>
+          </button>
+        </div>
+
+        <!-- AI Feedback Result Card -->
+        <div id="aiFeedbackCard" class="cesta-card p-4 space-y-2.5 hidden">
+          <div class="flex items-center justify-between">
+            <h3 class="font-extrabold text-sm text-[#0B2351] flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-[#1D68F5]"></span>
+              Diagnóstico do The Chef IA
+            </h3>
+            <span id="feedbackAngleTag" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1D68F5]">92°</span>
+          </div>
+          <div id="aiFeedbackContent" class="text-[13px] text-slate-700 leading-relaxed space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 6: PERFIL (Settings, Goal, Backup)                    -->
+      <!-- ========================================================= -->
+      <section id="tab-perfil" class="tab-panel space-y-4">
+        <div class="cesta-card p-5 flex items-center gap-4">
+          <div class="w-16 h-16 rounded-full cesta-header-grad text-white flex items-center justify-center text-2xl font-extrabold shadow-md">
+            <span id="profileInitial">C</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h2 id="profileNameDisplay" class="text-lg font-extrabold text-[#0B2351] truncate">Atleta CestaPro</h2>
+            <p id="profileSubtitle" class="text-xs text-slate-500">Armador • Meta semanal: 4 treinos</p>
+          </div>
+        </div>
+
+        <div class="cesta-card p-4 space-y-3">
+          <h3 class="font-extrabold text-sm text-[#0B2351]">Configurações do Atleta</h3>
+          <div>
+            <label class="text-xs font-semibold text-slate-500 block mb-1">Seu nome</label>
+            <input id="profileNameInput" type="text" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D68F5]" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-semibold text-slate-500 block mb-1">Posição</label>
+              <select id="profilePosInput" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D68F5]">
+                <option value="Armador">Armador</option>
+                <option value="Ala-Armador">Ala-Armador</option>
+                <option value="Ala">Ala</option>
+                <option value="Ala-Pivô">Ala-Pivô</option>
+                <option value="Pivô">Pivô</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-500 block mb-1">Meta semanal</label>
+              <input id="profileGoalInput" type="number" min="1" max="14" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D68F5]" />
+            </div>
+          </div>
+          <button onclick="saveProfile()" class="w-full py-2.5 rounded-xl bg-[#1D68F5] text-white font-bold text-sm shadow active:scale-95">
+            Salvar perfil
+          </button>
+        </div>
+
+        <div class="cesta-card p-4 space-y-2.5">
+          <h3 class="font-extrabold text-sm text-[#0B2351]">Dados & Backup (Local)</h3>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="exportBackup()" class="py-2.5 px-3 rounded-xl bg-blue-50 text-[#1D68F5] font-bold text-xs border border-blue-200">
+              Exportar JSON
+            </button>
+            <button onclick="resetAllData()" class="py-2.5 px-3 rounded-xl bg-red-50 text-red-600 font-bold text-xs border border-red-200">
+              Zerar dados
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ==================== FIXED BOTTOM NAVIGATION (6 TABS) ==================== -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] bg-white border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] z-40 px-1 py-1.5 grid grid-cols-6">
+      <button onclick="switchTab('inicio')" data-tab="inicio" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-[#1D68F5] bg-blue-50">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 3 10.5V20a1 1 0 0 0 1 1h5.5v-6h5v6H20a1 1 0 0 0 1-1v-9.5L12 3z"/></svg>
+        <span class="text-[10px] font-bold mt-0.5">Início</span>
+      </button>
+
+      <button onclick="switchTab('treinos')" data-tab="treinos" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
+        <span class="text-[10px] font-semibold mt-0.5">Treinos</span>
+      </button>
+
+      <button onclick="switchTab('evolucao')" data-tab="evolucao" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg>
+        <span class="text-[10px] font-semibold mt-0.5">Evolução</span>
+      </button>
+
+      <button onclick="switchTab('chef')" data-tab="chef" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span class="text-[10px] font-semibold mt-0.5">Chef</span>
+      </button>
+
+      <button onclick="switchTab('video')" data-tab="video" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+        <span class="text-[10px] font-semibold mt-0.5">Vídeo</span>
+      </button>
+
+      <button onclick="switchTab('perfil')" data-tab="perfil" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+        <span class="text-[10px] font-semibold mt-0.5">Perfil</span>
+      </button>
+    </nav>
+
+    <!-- ==================== MODAL: REGISTRAR TREINO ==================== -->
+    <div id="workoutModal" class="fixed inset-0 z-50 modal-backdrop hidden items-end sm:items-center justify-center p-4">
+      <div class="bg-white w-full max-w-[440px] rounded-3xl p-5 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-extrabold text-[#0B2351]">Registrar treino</h3>
+          <button onclick="closeWorkoutModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
+        </div>
+        <form onsubmit="saveWorkout(event)" class="space-y-3">
+          <div>
+            <label class="text-xs font-semibold text-slate-500 block mb-1">Fundamento</label>
+            <select id="wType" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#1D68F5]">
+              <option value="Arremesso 3pts">Arremesso 3pts</option>
+              <option value="Lance Livre">Lance Livre</option>
+              <option value="Média Distância">Média Distância</option>
+              <option value="Bandeja">Bandeja</option>
+              <option value="Drible">Drible</option>
+              <option value="Físico">Físico</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-semibold text-slate-500 block mb-1">Tentados</label>
+              <input id="wAttempted" type="number" min="1" value="20" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#1D68F5]" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-500 block mb-1">Convertidos</label>
+              <input id="wMade" type="number" min="0" value="14" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#1D68F5]" />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-500 block mb-1">Observações (opcional)</label>
+            <input id="wNotes" type="text" placeholder="Ex: Cotovelo bem alinhado na cesta..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D68F5]" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-[#1D68F5] text-white font-extrabold text-sm shadow-md active:scale-95">
+            Salvar treino
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: AGENDAR PRÓXIMO TREINO ==================== -->
+    <div id="scheduleModal" class="fixed inset-0 z-50 modal-backdrop hidden items-end sm:items-center justify-center p-4">
+      <div class="bg-white w-full max-w-[440px] rounded-3xl p-5 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-extrabold text-[#0B2351]">Agendar próximo treino</h3>
+          <button onclick="closeScheduleModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
+        </div>
+        <form onsubmit="saveSchedule(event)" class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-semibold text-slate-500 block mb-1">Data</label>
+              <input id="schedDate" type="date" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D68F5]" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-500 block mb-1">Horário</label>
+              <input id="schedTime" type="time" value="18:00" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D68F5]" />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-500 block mb-1">Foco do treino</label>
+            <input id="schedFocus" type="text" placeholder="Ex: 100 arremessos de 3 pontos" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D68F5]" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-[#1D68F5] text-white font-extrabold text-sm shadow-md active:scale-95">
+            Confirmar agendamento
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Toast Notification (replaces alert()) -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-all duration-200">
+      Salvo com sucesso!
+    </div>
+
+  </div>
+
+  <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+  <script>
+    // ---------------------------------------------------------
+    // 1. STATE & LOCALSTORAGE PERSISTENCE
+    // ---------------------------------------------------------
+    const STORAGE_KEY = 'cestapro_v2_state';
+
+    function getDefaultState() {
+      const today = new Date().toISOString().split('T')[0];
+      return {
+        profile: {
+          name: 'Atleta CestaPro',
+          position: 'Armador',
+          weeklyGoal: 4
+        },
+        streak: 1,
+        dailyChallenge: {
+          text: 'Acerte 5 lances livres seguidos.',
+          completed: false,
+          date: today
+        },
+        nextWorkout: null,
+        workouts: [
+          {
+            id: Date.now() - 86400000 * 3,
+            date: new Date(Date.now() - 86400000 * 3).toISOString().split('T')[0],
+            type: 'Lance Livre',
+            attempted: 20,
+            made: 13,
+            notes: 'Foco na respiração antes da solta.'
+          },
+          {
+            id: Date.now() - 86400000,
+            date: new Date(Date.now() - 86400000).toISOString().split('T')[0],
+            type: 'Arremesso 3pts',
+            attempted: 30,
+            made: 21,
+            notes: 'Boa mecânica de cotovelo no canto.'
+          }
+        ],
+        chefHistory: [
+          {
+            role: 'chef',
+            text: 'Fala, atleta! Eu sou o The Chef, seu técnico de IA. Mande dúvidas sobre arremesso, peça um treino ou suba uma foto na aba Vídeo pra gente analisar as linhas do seu cotovelo!'
+          }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let currentFilter = 'Todos';
+    let accuracyChartInstance = null;
+    let volumeChartInstance = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        return { ...getDefaultState(), ...JSON.parse(raw) };
+      } catch (e) {
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Erro ao salvar localStorage', e);
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      toast.classList.add('opacity-100');
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'pointer-events-none');
+        toast.classList.remove('opacity-100');
+      }, 2200);
+    }
+
+    // ---------------------------------------------------------
+    // 2. NAVIGATION
+    // ---------------------------------------------------------
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      const target = document.getElementById('tab-' + tabId);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isCurrent = btn.dataset.tab === tabId;
+        btn.classList.toggle('text-[#1D68F5]', isCurrent);
+        btn.classList.toggle('bg-blue-50', isCurrent);
+        btn.classList.toggle('text-slate-500', !isCurrent);
+      });
+
+      if (tabId === 'evolucao') renderCharts();
+      if (tabId === 'video') initShotCanvas();
+      if (tabId === 'treinos') renderWorkoutList();
+      if (tabId === 'chef') renderChefChat();
+      if (tabId === 'perfil') renderProfile();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ---------------------------------------------------------
+    // 3. DASHBOARD CALCULATIONS & RENDER
+    // ---------------------------------------------------------
+    function getStats7Days() {
+      const cutoff = Date.now() - 7 * 86400000;
+      const recent = state.workouts.filter(w => new Date(w.date + 'T12:00:00').getTime() >= cutoff);
+      const totalAtt = recent.reduce((acc, w) => acc + Number(w.attempted || 0), 0);
+      const totalMade = recent.reduce((acc, w) => acc + Number(w.made || 0), 0);
+      const pct = totalAtt > 0 ? Math.round((totalMade / totalAtt) * 100) : 0;
+      return { count: recent.length, totalAtt, totalMade, pct };
+    }
+
+    function getLevelInfo() {
+      const total = state.workouts.length;
+      if (total >= 25) return { num: 5, name: 'All-Star' };
+      if (total >= 15) return { num: 4, name: 'Sniper' };
+      if (total >= 8) return { num: 3, name: 'Arremessador' };
+      if (total >= 3) return { num: 2, name: 'Titular' };
+      return { num: 1, name: 'Novato' };
+    }
+
+    function renderDashboard() {
+      const stats = getStats7Days();
+      const lvl = getLevelInfo();
+
+      document.getElementById('headerStreak').textContent = state.streak;
+      document.getElementById('kpiStreak').textContent = state.streak;
+      document.getElementById('kpiWeekly').textContent = stats.count;
+      document.getElementById('kpiAccuracy').textContent = stats.pct + '%';
+      document.getElementById('kpiLevelNum').textContent = lvl.num;
+      document.getElementById('kpiLevelName').textContent = lvl.name;
+
+      document.getElementById('chefGreetingText').textContent =
+        `Você fez ${stats.count} treino(s) nos últimos 7 dias. Continue assim!`;
+
+      // Daily challenge
+      const checkBtn = document.getElementById('challengeToggleBtn');
+      const checkIcon = document.getElementById('challengeCheckIcon');
+      document.getElementById('dailyChallengeText').textContent = state.dailyChallenge.text;
+      if (state.dailyChallenge.completed) {
+        checkBtn.classList.add('bg-[#1D68F5]', 'text-white');
+        checkBtn.classList.remove('bg-white', 'text-[#1D68F5]');
+        checkIcon.classList.remove('hidden');
+      } else {
+        checkBtn.classList.remove('bg-[#1D68F5]', 'text-white');
+        checkBtn.classList.add('bg-white', 'text-[#1D68F5]');
+        checkIcon.classList.add('hidden');
+      }
+
+      // Next workout
+      const nwText = document.getElementById('nextWorkoutText');
+      if (state.nextWorkout) {
+        const [y, m, d] = state.nextWorkout.date.split('-');
+        nwText.innerHTML = `<span class="font-bold text-[#1D68F5]">${d}/${m} às ${state.nextWorkout.time}</span> — ${state.nextWorkout.focus}`;
+      } else {
+        nwText.textContent = 'Nenhum treino marcado ainda.';
+      }
+    }
+
+    function toggleDailyChallenge() {
+      state.dailyChallenge.completed = !state.dailyChallenge.completed;
+      if (state.dailyChallenge.completed) {
+        state.streak += 1;
+        showToast('Desafio concluído! +1 na ofensiva!');
+      } else if (state.streak > 1) {
+        state.streak -= 1;
+      }
+      saveState();
+      renderDashboard();
+    }
+
+    // ---------------------------------------------------------
+    // 4. MODALS: WORKOUT & SCHEDULE
+    // ---------------------------------------------------------
+    function openWorkoutModal() {
+      const m = document.getElementById('workoutModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeWorkoutModal() {
+      const m = document.getElementById('workoutModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+    function saveWorkout(e) {
+      e.preventDefault();
+      const type = document.getElementById('wType').value;
+      const attempted = Math.max(1, parseInt(document.getElementById('wAttempted').value, 10) || 1);
+      const made = Math.min(attempted, Math.max(0, parseInt(document.getElementById('wMade').value, 10) || 0));
+      const notes = document.getElementById('wNotes').value.trim();
+      const today = new Date().toISOString().split('T')[0];
+
+      state.workouts.unshift({
+        id: Date.now(),
+        date: today,
+        type,
+        attempted,
+        made,
+        notes
+      });
+      saveState();
+      renderDashboard();
+      renderWorkoutList();
+      closeWorkoutModal();
+      document.getElementById('wNotes').value = '';
+      showToast('Treino registrado!');
+    }
+
+    function openScheduleModal() {
+      const m = document.getElementById('scheduleModal');
+      document.getElementById('schedDate').value = new Date().toISOString().split('T')[0];
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeScheduleModal() {
+      const m = document.getElementById('scheduleModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+    function saveSchedule(e) {
+      e.preventDefault();
+      state.nextWorkout = {
+        date: document.getElementById('schedDate').value,
+        time: document.getElementById('schedTime').value,
+        focus: document.getElementById('schedFocus').value.trim()
+      };
+      saveState();
+      renderDashboard();
+      closeScheduleModal();
+      showToast('Próximo treino agendado!');
+    }
+
+    // ---------------------------------------------------------
+    // 5. TREINOS TAB
+    // ---------------------------------------------------------
+    function filterWorkouts(type) {
+      currentFilter = type;
+      document.querySelectorAll('.wf-pill').forEach(btn => {
+        const active = btn.dataset.filter === type;
+        btn.className = active
+          ? 'wf-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#1D68F5] text-white whitespace-nowrap'
+          : 'wf-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap';
+      });
+      renderWorkoutList();
+    }
+
+    function deleteWorkout(id) {
+      state.workouts = state.workouts.filter(w => w.id !== id);
+      saveState();
+      renderDashboard();
+      renderWorkoutList();
+      showToast('Treino removido.');
+    }
+
+    function renderWorkoutList() {
+      const container = document.getElementById('workoutList');
+      const items = currentFilter === 'Todos'
+        ? state.workouts
+        : state.workouts.filter(w => w.type === currentFilter);
+
+      if (!items.length) {
+        container.innerHTML = `<div class="cesta-card p-6 text-center text-sm text-slate-500">Nenhum treino registrado nesse filtro ainda.</div>`;
+        return;
+      }
+
+      container.innerHTML = items.map(w => {
+        const pct = Math.round((w.made / w.attempted) * 100);
+        const [y, m, d] = w.date.split('-');
+        const badgeColor = pct >= 70 ? 'bg-emerald-50 text-emerald-700' : pct >= 50 ? 'bg-amber-50 text-amber-700' : 'bg-red-50 text-red-600';
+        return `
+          <div class="cesta-card p-4 flex items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-sm text-[#0B2351]">${w.type}</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${badgeColor}">${pct}%</span>
+              </div>
+              <div class="text-xs text-slate-500 mt-0.5">${d}/${m}/${y} • ${w.made}/${w.attempted} convertidos</div>
+              ${w.notes ? `<div class="text-xs text-slate-600 mt-1 italic">"${w.notes}"</div>` : ''}
+            </div>
+            <button onclick="deleteWorkout(${w.id})" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-red-50 text-slate-400 hover:text-red-500 flex items-center justify-center text-sm shrink-0" title="Excluir">
+              ✕
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ---------------------------------------------------------
+    // 6. EVOLUÇÃO TAB (CHART.JS)
+    // ---------------------------------------------------------
+    function renderCharts() {
+      const sorted = [...state.workouts].sort((a, b) => a.date.localeCompare(b.date));
+      const labels = sorted.map(w => {
+        const [, m, d] = w.date.split('-');
+        return `${d}/${m}`;
+      });
+      const accData = sorted.map(w => Math.round((w.made / w.attempted) * 100));
+      const attData = sorted.map(w => w.attempted);
+      const madeData = sorted.map(w => w.made);
+
+      const avg = accData.length ? Math.round(accData.reduce((a, b) => a + b, 0) / accData.length) : 0;
+      const sumMade = madeData.reduce((a, b) => a + b, 0);
+      document.getElementById('avgAccuracyBadge').textContent = `Média: ${avg}%`;
+      document.getElementById('totalShotsBadge').textContent = `${sumMade} convertidos`;
+
+      // Accuracy Line Chart
+      const ctx1 = document.getElementById('accuracyChart').getContext('2d');
+      if (accuracyChartInstance) accuracyChartInstance.destroy();
+      accuracyChartInstance = new Chart(ctx1, {
+        type: 'line',
+        data: {
+          labels: labels.length ? labels : ['—'],
+          datasets: [{
+            label: 'Aproveitamento (%)',
+            data: accData.length ? accData : [0],
+            borderColor: '#1D68F5',
+            backgroundColor: 'rgba(29, 104, 245, 0.14)',
+            borderWidth: 3,
+            fill: true,
+            tension: 0.35,
+            pointRadius: 4,
+            pointBackgroundColor: '#1D68F5'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { min: 0, max: 100, ticks: { callback: v => v + '%', font: { size: 10 } } },
+            x: { ticks: { font: { size: 10 } } }
+          }
+        }
+      });
+
+      // Volume Bar Chart
+      const ctx2 = document.getElementById('volumeChart').getContext('2d');
+      if (volumeChartInstance) volumeChartInstance.destroy();
+      volumeChartInstance = new Chart(ctx2, {
+        type: 'bar',
+        data: {
+          labels: labels.length ? labels : ['—'],
+          datasets: [
+            { label: 'Tentados', data: attData.length ? attData : [0], backgroundColor: '#CBD5E1', borderRadius: 6 },
+            { label: 'Convertidos', data: madeData.length ? madeData : [0], backgroundColor: '#1D68F5', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { boxWidth: 10, font: { size: 11 } } } },
+          scales: {
+            y: { beginAtZero: true, ticks: { font: { size: 10 } } },
+            x: { ticks: { font: { size: 10 } } }
+          }
+        }
+      });
+
+      // Category breakdown
+      const cats = {};
+      state.workouts.forEach(w => {
+        if (!cats[w.type]) cats[w.type] = { att: 0, made: 0 };
+        cats[w.type].att += w.attempted;
+        cats[w.type].made += w.made;
+      });
+      const brk = document.getElementById('categoryBreakdown');
+      const entries = Object.entries(cats);
+      if (!entries.length) {
+        brk.innerHTML = `<div class="text-xs text-slate-500">Registre treinos para ver a análise por fundamento.</div>`;
+        return;
+      }
+      brk.innerHTML = entries.map(([name, val]) => {
+        const p = Math.round((val.made / val.att) * 100);
+        return `
+          <div>
+            <div class="flex justify-between text-xs font-bold mb-1">
+              <span class="text-[#0B2351]">${name}</span>
+              <span class="text-[#1D68F5]">${p}% (${val.made}/${val.att})</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-[#1D68F5] rounded-full transition-all" style="width:${p}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ---------------------------------------------------------
+    // 7. THE CHEF AI COACH (Gemini API + smart fallback)
+    // ---------------------------------------------------------
+    function renderChefChat() {
+      const box = document.getElementById('chefMessages');
+      box.innerHTML = state.chefHistory.map(m => {
+        if (m.role === 'user') {
+          return `<div class="flex justify-end"><div class="max-w-[82%] bg-[#1D68F5] text-white text-[13px] px-3.5 py-2.5 rounded-2xl rounded-tr-sm shadow-sm">${m.text}</div></div>`;
+        }
+        return `<div class="flex justify-start"><div class="max-w-[88%] bg-white border border-slate-200 text-slate-700 text-[13px] px-3.5 py-2.5 rounded-2xl rounded-tl-sm shadow-sm leading-relaxed">${m.text.replace(/\n/g, '<br>')}</div></div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function sendChefPrompt(text) {
+      document.getElementById('chefInput').value = text;
+      handleChefSubmit(new Event('submit'));
+    }
+
+    async function handleChefSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('chefInput');
+      const userText = input.value.trim();
+      if (!userText) return;
+      input.value = '';
+
+      state.chefHistory.push({ role: 'user', text: userText });
+      state.chefHistory.push({ role: 'chef', text: 'Analisando...' });
+      renderChefChat();
+
+      const stats = getStats7Days();
+      const contextInfo = `Dados do atleta nos últimos 7 dias: ${stats.count} treinos, ${stats.totalMade}/${stats.totalAtt} arremessos (${stats.pct}%). Posição: ${state.profile.position}.`;
+
+      let reply = '';
+      try {
+        const apiKey = '';
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: `Você é The Chef, um técnico de basquete brasileiro direto, motivador e especialista em mecânica de arremesso. Responda de forma curta e prática (máximo 4 linhas). ${contextInfo}` }]
+            },
+            contents: [{ parts: [{ text: userText }] }]
+          })
+        });
+        if (!res.ok) throw new Error('API fallback');
+        const data = await res.json();
+        reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      } catch (_) {
+        // Fallback coach advice when offline / no API key
+        const lower = userText.toLowerCase();
+        if (lower.includes('cotovelo') || lower.includes('linha')) {
+          reply = 'No ponto de preparo (set point), mantenha o cotovelo em ~90° alinhado com o olho e o joelho. Na solta, estenda completamente (165°–175°) e faça o "pescoço de ganso" com o punho. Teste na aba Vídeo!';
+        } else if (lower.includes('semana') || lower.includes('número') || lower.includes('avaliar')) {
+          reply = `Nos últimos 7 dias você fez ${stats.count} treino(s) com ${stats.pct}% de aproveitamento (${stats.totalMade}/${stats.totalAtt}). Para subir de nível, mantenha constância e foque em séries de 10 arremessos seguidos em cada posição.`;
+        } else {
+          reply = 'Treino rápido de 20 min: 5 min de arremesso com 1 mão perto da tabela (foco no cotovelo), 10 min de 50 lances livres em séries de 10, e 5 min de 3 pontos saindo do drible. Bora pra quadra!';
+        }
+      }
+
+      state.chefHistory.pop();
+      state.chefHistory.push({ role: 'chef', text: reply || 'Boa! Continue treinando com foco na mecânica.' });
+      saveState();
+      renderChefChat();
+    }
+
+    // ---------------------------------------------------------
+    // 8. VÍDEO TAB: INTERACTIVE CANVAS + ELBOW ANGLE LINES
+    // ---------------------------------------------------------
+    let shotCanvas = null;
+    let shotCtx = null;
+    let shotImg = null;
+    let showLines = true;
+    let draggingJoint = null;
+
+    // Anatomical joints (normalized 0..1 coordinates)
+    let joints = {
+      shoulder: { x: 0.44, y: 0.46, label: 'Ombro' },
+      elbow:    { x: 0.56, y: 0.45, label: 'Cotovelo' },
+      wrist:    { x: 0.57, y: 0.25, label: 'Punho' }
+    };
+
+    function initShotCanvas() {
+      shotCanvas = document.getElementById('shotCanvas');
+      if (!shotCanvas) return;
+      shotCtx = shotCanvas.getContext('2d');
+      resizeShotCanvas();
+
+      if (!shotCanvas.dataset.bound) {
+        shotCanvas.dataset.bound = '1';
+        window.addEventListener('resize', resizeShotCanvas);
+        shotCanvas.addEventListener('pointerdown', onCanvasPointerDown);
+        shotCanvas.addEventListener('pointermove', onCanvasPointerMove);
+        window.addEventListener('pointerup', () => { draggingJoint = null; });
+      }
+      drawShotCanvas();
+    }
+
+    function resizeShotCanvas() {
+      if (!shotCanvas) return;
+      const w = shotCanvas.parentElement.clientWidth || 380;
+      const h = Math.round(w * 0.92);
+      shotCanvas.width = w;
+      shotCanvas.height = h;
+      drawShotCanvas();
+    }
+
+    function handleShotImageUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          shotImg = img;
+          drawShotCanvas();
+          showToast('Foto carregada! Arraste os 3 pontos.');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function toggleSkeletonOverlay() {
+      showLines = !showLines;
+      document.getElementById('toggleLinesBtn').textContent = showLines ? 'Ocultar linhas' : 'Mostrar linhas';
+      drawShotCanvas();
+    }
+
+    function resetPosePreset(preset) {
+      if (preset === 'setpoint') {
+        joints.shoulder = { x: 0.44, y: 0.46, label: 'Ombro' };
+        joints.elbow    = { x: 0.56, y: 0.45, label: 'Cotovelo' };
+        joints.wrist    = { x: 0.57, y: 0.25, label: 'Punho' };
+      } else {
+        joints.shoulder = { x: 0.44, y: 0.48, label: 'Ombro' };
+        joints.elbow    = { x: 0.52, y: 0.31, label: 'Cotovelo' };
+        joints.wrist    = { x: 0.59, y: 0.14, label: 'Punho' };
+      }
+      drawShotCanvas();
+    }
+
+    function calculateElbowAngle() {
+      const s = joints.shoulder;
+      const e = joints.elbow;
+      const w = joints.wrist;
+      const v1 = { x: s.x - e.x, y: s.y - e.y };
+      const v2 = { x: w.x - e.x, y: w.y - e.y };
+      const dot = v1.x * v2.x + v1.y * v2.y;
+      const mag1 = Math.hypot(v1.x, v1.y);
+      const mag2 = Math.hypot(v2.x, v2.y);
+      if (mag1 === 0 || mag2 === 0) return 0;
+      const cos = Math.max(-1, Math.min(1, dot / (mag1 * mag2)));
+      return Math.round((Math.acos(cos) * 180) / Math.PI);
+    }
+
+    function getAngleFeedbackColor(deg) {
+      if ((deg >= 82 && deg <= 102) || (deg >= 158 && deg <= 178)) {
+        return { hex: '#10B981', dot: 'bg-emerald-400', label: deg >= 150 ? 'Solta Ideal' : 'Set Point Ideal' };
+      }
+      if ((deg >= 70 && deg < 82) || (deg > 102 && deg <= 120) || (deg >= 145 && deg < 158)) {
+        return { hex: '#F59E0B', dot: 'bg-amber-400', label: 'Ajuste Fino' };
+      }
+      return { hex: '#EF4444', dot: 'bg-red-400', label: 'Corrigir Ângulo' };
+    }
+
+    function drawShotCanvas() {
+      if (!shotCanvas || !shotCtx) return;
+      const w = shotCanvas.width;
+      const h = shotCanvas.height;
+      shotCtx.clearRect(0, 0, w, h);
+
+      // Background image or sleek built-in demo silhouette
+      if (shotImg) {
+        const scale = Math.max(w / shotImg.width, h / shotImg.height);
+        const dw = shotImg.width * scale;
+        const dh = shotImg.height * scale;
+        shotCtx.drawImage(shotImg, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      } else {
+        // Dark gym court background
+        const grad = shotCtx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, '#0F172A');
+        grad.addColorStop(1, '#1E293B');
+        shotCtx.fillStyle = grad;
+        shotCtx.fillRect(0, 0, w, h);
+
+        // Subtle court arc lines
+        shotCtx.strokeStyle = 'rgba(255,255,255,0.08)';
+        shotCtx.lineWidth = 2;
+        shotCtx.beginPath();
+        shotCtx.arc(w * 0.5, h * 0.92, w * 0.42, Math.PI, 0);
+        shotCtx.stroke();
+
+        // Simple basketball hoop silhouette on top right
+        shotCtx.strokeStyle = 'rgba(249,115,22,0.5)';
+        shotCtx.lineWidth = 3;
+        shotCtx.beginPath();
+        shotCtx.moveTo(w * 0.78, h * 0.16);
+        shotCtx.lineTo(w * 0.89, h * 0.16);
+        shotCtx.stroke();
+
+        // Player silhouette (head, torso, legs)
+        shotCtx.fillStyle = 'rgba(148,163,184,0.22)';
+        // Head
+        shotCtx.beginPath();
+        shotCtx.arc(w * 0.42, h * 0.34, w * 0.065, 0, Math.PI * 2);
+        shotCtx.fill();
+        // Torso
+        shotCtx.beginPath();
+        shotCtx.roundRect(w * 0.35, h * 0.43, w * 0.14, h * 0.28, 18);
+        shotCtx.fill();
+        // Legs
+        shotCtx.fillRect(w * 0.36, h * 0.70, w * 0.05, h * 0.22);
+        shotCtx.fillRect(w * 0.43, h * 0.70, w * 0.05, h * 0.22);
+
+        // Basketball at wrist
+        const bx = joints.wrist.x * w;
+        const by = joints.wrist.y * h - 14;
+        shotCtx.fillStyle = '#F97316';
+        shotCtx.beginPath();
+        shotCtx.arc(bx, by, 16, 0, Math.PI * 2);
+        shotCtx.fill();
+        shotCtx.strokeStyle = '#7C2D12';
+        shotCtx.lineWidth = 1.5;
+        shotCtx.stroke();
+      }
+
+      const angle = calculateElbowAngle();
+      const status = getAngleFeedbackColor(angle);
+
+      // Update HUD
+      document.getElementById('angleValueText').textContent = `${angle}°`;
+      document.getElementById('angleDot').className = `w-2.5 h-2.5 rounded-full ${status.dot}`;
+      const pill = document.getElementById('angleStatusPill');
+      pill.textContent = status.label;
+      pill.style.backgroundColor = status.hex;
+
+      if (!showLines) return;
+
+      const s = { x: joints.shoulder.x * w, y: joints.shoulder.y * h };
+      const e = { x: joints.elbow.x * w, y: joints.elbow.y * h };
+      const wr = { x: joints.wrist.x * w, y: joints.wrist.y * h };
+
+      // Vertical alignment guide line through elbow
+      shotCtx.save();
+      shotCtx.setLineDash([6, 6]);
+      shotCtx.strokeStyle = 'rgba(255,255,255,0.4)';
+      shotCtx.lineWidth = 1.5;
+      shotCtx.beginPath();
+      shotCtx.moveTo(e.x, h * 0.08);
+      shotCtx.lineTo(e.x, h * 0.92);
+      shotCtx.stroke();
+      shotCtx.restore();
+
+      // Draw elbow angle arc
+      const a1 = Math.atan2(s.y - e.y, s.x - e.x);
+      const a2 = Math.atan2(wr.y - e.y, wr.x - e.x);
+      shotCtx.beginPath();
+      shotCtx.strokeStyle = status.hex;
+      shotCtx.lineWidth = 3;
+      shotCtx.arc(e.x, e.y, 28, a1, a2, true);
+      shotCtx.stroke();
+
+      // Arm segments (Linhas do cotovelo)
+      shotCtx.lineWidth = 5;
+      shotCtx.lineCap = 'round';
+      shotCtx.strokeStyle = status.hex;
+      shotCtx.beginPath();
+      shotCtx.moveTo(s.x, s.y);
+      shotCtx.lineTo(e.x, e.y);
+      shotCtx.lineTo(wr.x, wr.y);
+      shotCtx.stroke();
+
+      // Draw draggable joint markers
+      [
+        { p: s, lbl: 'Ombro' },
+        { p: e, lbl: `Cotovelo ${angle}°` },
+        { p: wr, lbl: 'Punho' }
+      ].forEach(item => {
+        shotCtx.beginPath();
+        shotCtx.fillStyle = '#FFFFFF';
+        shotCtx.strokeStyle = status.hex;
+        shotCtx.lineWidth = 3.5;
+        shotCtx.arc(item.p.x, item.p.y, 9, 0, Math.PI * 2);
+        shotCtx.fill();
+        shotCtx.stroke();
+
+        // Joint label
+        shotCtx.font = 'bold 11px Inter, sans-serif';
+        const tw = shotCtx.measureText(item.lbl).width;
+        shotCtx.fillStyle = 'rgba(15,23,42,0.8)';
+        shotCtx.beginPath();
+        shotCtx.roundRect(item.p.x - tw / 2 - 6, item.p.y + 13, tw + 12, 18, 6);
+        shotCtx.fill();
+        shotCtx.fillStyle = '#FFFFFF';
+        shotCtx.fillText(item.lbl, item.p.x - tw / 2, item.p.y + 26);
+      });
+    }
+
+    function getPointerPos(e) {
+      const rect = shotCanvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left) / rect.width,
+        y: (e.clientY - rect.top) / rect.height
+      };
+    }
+
+    function onCanvasPointerDown(e) {
+      const pos = getPointerPos(e);
+      let closest = null;
+      let minD = 0.09;
+      Object.entries(joints).forEach(([key, j]) => {
+        const d = Math.hypot(j.x - pos.x, j.y - pos.y);
+        if (d < minD) {
+          minD = d;
+          closest = key;
+        }
+      });
+      draggingJoint = closest;
+    }
+
+    function onCanvasPointerMove(e) {
+      if (!draggingJoint) return;
+      const pos = getPointerPos(e);
+      joints[draggingJoint].x = Math.max(0.05, Math.min(0.95, pos.x));
+      joints[draggingJoint].y = Math.max(0.05, Math.min(0.95, pos.y));
+      drawShotCanvas();
+    }
+
+    async function analyzeShotWithAI() {
+      const angle = calculateElbowAngle();
+      const card = document.getElementById('aiFeedbackCard');
+      const content = document.getElementById('aiFeedbackContent');
+      document.getElementById('feedbackAngleTag').textContent = `${angle}°`;
+      card.classList.remove('hidden');
+      content.innerHTML = `<div class="text-slate-500 animate-pulse">Analisando linhas do cotovelo (${angle}°) com Gemini IA...</div>`;
+
+      try {
+        const apiKey = '';
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: 'Você é um treinador de biomecânica do basquete. Analise o ângulo do cotovelo enviado em português do Brasil, de forma objetiva com 3 tópicos curtos: 1) Diagnóstico do Cotovelo, 2) Alinhamento & Solta, 3) 1 Drill Prático.' }]
+            },
+            contents: [{
+              parts: [{ text: `O ângulo medido no cotovelo do atleta foi de ${angle} graus.` }]
+            }]
+          })
+        });
+        if (!res.ok) throw new Error('fallback');
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        content.innerHTML = text.replace(/\n/g, '<br>');
+      } catch (_) {
+        let diag, align, drill;
+        if (angle >= 82 && angle <= 102) {
+          diag = `<strong>1) Diagnóstico (${angle}° — Set Point Ideal):</strong> Excelente flexão de ~90°! Isso garante alavanca limpa e menos esforço lateral.`;
+          align = `<strong>2) Alinhamento:</strong> Mantenha o cotovelo na mesma linha vertical do quadril e da cesta durante a subida.`;
+          drill = `<strong>3) Drill Prático:</strong> Faça 3x10 arremessos com apenas 1 mão perto do garrafão focando em segurar o punho caído por 1s.`;
+        } else if (angle >= 158) {
+          diag = `<strong>1) Diagnóstico (${angle}° — Solta Estendida):</strong> Ótima extensão final do braço! Isso gera arco alto e mais chance de bola limpa.`;
+          align = `<strong>2) Alinhamento:</strong> Garanta que o punho aponte diretamente para o aro ao terminar o movimento.`;
+          drill = `<strong>3) Drill Prático:</strong> 20 lances livres pausando 2 segundos com o braço no alto após a bola sair.`;
+        } else {
+          diag = `<strong>1) Diagnóstico (${angle}° — Precisa de Ajuste):</strong> O cotovelo está fora da zona ideal (90° no preparo ou 165°–175° na solta).`;
+          align = `<strong>2) Alinhamento:</strong> Evite abrir o cotovelo para o lado ("asas de galinha"); traga o antebraço mais vertical.`;
+          drill = `<strong>3) Drill Prático:</strong> Arremesse deitado no chão 20 vezes (para cima) obrigando o cotovelo a formar 90° perfeitos.`;
+        }
+        content.innerHTML = `<p>${diag}</p><p>${align}</p><p>${drill}</p>`;
+      }
+      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    // ---------------------------------------------------------
+    // 9. PERFIL & BACKUP
+    // ---------------------------------------------------------
+    function renderProfile() {
+      document.getElementById('profileInitial').textContent = (state.profile.name || 'C').charAt(0).toUpperCase();
+      document.getElementById('profileNameDisplay').textContent = state.profile.name;
+      document.getElementById('profileSubtitle').textContent = `${state.profile.position} • Meta semanal: ${state.profile.weeklyGoal} treinos`;
+      document.getElementById('profileNameInput').value = state.profile.name;
+      document.getElementById('profilePosInput').value = state.profile.position;
+      document.getElementById('profileGoalInput').value = state.profile.weeklyGoal;
+    }
+
+    function saveProfile() {
+      state.profile.name = document.getElementById('profileNameInput').value.trim() || 'Atleta CestaPro';
+      state.profile.position = document.getElementById('profilePosInput').value;
+      state.profile.weeklyGoal = Math.max(1, parseInt(document.getElementById('profileGoalInput').value, 10) || 4);
+      saveState();
+      renderProfile();
+      showToast('Perfil atualizado!');
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'cestapro_backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup exportado!');
+    }
+
+    function resetAllData() {
+      state = getDefaultState();
+      saveState();
+      renderDashboard();
+      renderProfile();
+      showToast('Dados restaurados para o padrão.');
+    }
+
+    // ---------------------------------------------------------
+    // 10. INIT ON LOAD
+    // ---------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      renderDashboard();
+      renderWorkoutList();
+      renderChefChat();
+      renderProfile();
+    });
+  </script>
+</body>
+</html>
